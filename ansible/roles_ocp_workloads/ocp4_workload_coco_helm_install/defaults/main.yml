@@ -1,0 +1,117 @@
+---
+ocp_username: "system:admin"
+
+# -------------------------------------------------------------------
+# Charts repository (same repo that serves the showroom content)
+# -------------------------------------------------------------------
+ocp4_workload_coco_helm_install_charts_repo: https://github.com/confidential-devhub/workshop-on-ARO-showroom.git
+# LB1150 uses the `azure` branch: main plus the charts/ directory and ui-config.yml.
+ocp4_workload_coco_helm_install_charts_repo_ref: azure
+ocp4_workload_coco_helm_install_charts_dir: "/tmp/coco-charts-{{ guid }}"
+ocp4_workload_coco_helm_install_workdir: "/tmp/coco-work-{{ guid }}"
+
+# -------------------------------------------------------------------
+# Operators
+# -------------------------------------------------------------------
+ocp4_workload_coco_helm_install_cert_manager_namespace: cert-manager-operator
+ocp4_workload_coco_helm_install_cert_manager_channel: stable-v1
+
+ocp4_workload_coco_helm_install_trustee_namespace: trustee-operator-system
+ocp4_workload_coco_helm_install_trustee_channel: stable
+
+ocp4_workload_coco_helm_install_osc_namespace: openshift-sandboxed-containers-operator
+ocp4_workload_coco_helm_install_osc_channel: stable
+
+# Seconds to wait for the three operator CSVs to reach Succeeded
+ocp4_workload_coco_helm_install_csv_timeout: 1200
+
+# -------------------------------------------------------------------
+# Trustee operands
+# -------------------------------------------------------------------
+ocp4_workload_coco_helm_install_trustee_profile: Restricted
+ocp4_workload_coco_helm_install_trustee_route_name: kbs-route
+ocp4_workload_coco_helm_install_trustee_deployment_timeout: 900
+
+# cosign public keys used by the image signature policy
+ocp4_workload_coco_helm_install_cosign_pub_url: >-
+  https://raw.githubusercontent.com/confidential-devhub/workshop-on-ARO-showroom/azure/helpers/cosign.pub
+ocp4_workload_coco_helm_install_redhat_cosign_pub_url: >-
+  https://security.access.redhat.com/data/63405576.txt
+
+# -------------------------------------------------------------------
+# CoCo tools / RVPS reference values
+# -------------------------------------------------------------------
+ocp4_workload_coco_helm_install_coco_tools_image: quay.io/openshift_sandboxed_containers/coco-tools:0.5.2
+# Podman storage root for the tools image, outside the bastion user's home:
+# the default RHEL bastion image has a 960MB home volume, too small for the
+# ~1GB image, and / only has ~900MB free, so /var it is.
+ocp4_workload_coco_helm_install_podman_root: /var/lib/coco-podman
+# The coco-tools storage root and its inputs must be owned by the student:
+# podman records the initializing user's runroot in its database, and the
+# guide's exercises run coco-tools as the student with the same --root.
+ocp4_workload_coco_helm_install_student: "{{ student_name | default('lab-user') }}"
+ocp4_workload_coco_helm_install_student_workdir: "/tmp/coco-student-{{ guid }}"
+ocp4_workload_coco_helm_install_veritas_tee: snp
+ocp4_workload_coco_helm_install_podman_pull_retries: 5
+ocp4_workload_coco_helm_install_podman_pull_delay: 10
+
+# -------------------------------------------------------------------
+# OSC operands (peer pods on Azure)
+# -------------------------------------------------------------------
+# Whether to pre-bake the gzip+base64 initdata.toml into peer-pods-cm via
+# the osc-operands chart. false by default: the workshop guide has the
+# student set INITDATA themselves (initdata / custom initdata pages). Set
+# true, e.g. from the catalog, to pre-bake it at deploy time. The
+# Trustee-side use of the initdata (PCR8 measurement, RVPS reference
+# values) happens either way.
+ocp4_workload_coco_helm_install_initdata_enabled: false
+ocp4_workload_coco_helm_install_peerpod_instance_size: "Standard_DC2as_v5"
+ocp4_workload_coco_helm_install_peerpod_instance_sizes: >-
+  Standard_DC2as_v5,Standard_DC2es_v5,Standard_DC4as_v5,Standard_DC4es_v5,Standard_DC8es_v5,Standard_DC8as_v5
+ocp4_workload_coco_helm_install_peerpods_limit_per_node: "10"
+ocp4_workload_coco_helm_install_peerpod_root_volume_size: "20"
+# Optional Azure tags for the peer pod VMs, e.g. "owner=lab,env=demo".
+# Empty means "no tags": the chart omits the TAGS key from peer-pods-cm.
+ocp4_workload_coco_helm_install_peerpod_tags: ""
+# Set to false to keep the NAT gateway / public IP when the workload is removed
+ocp4_workload_coco_helm_install_peerpod_nat_cleanup_enabled: true
+ocp4_workload_coco_helm_install_kataconfig_name: kataconfig-kata
+ocp4_workload_coco_helm_install_kataconfig_pool: kata-oc
+ocp4_workload_coco_helm_install_mcp_wait_timeout: 1800
+# kata-remote only appears after the node reboot AND the pod VM image build
+# and upload (~25-30 minutes on a single-node cluster); 45 minutes leaves
+# room for slower regions.
+ocp4_workload_coco_helm_install_runtimeclass_wait_timeout: 2700
+
+# -------------------------------------------------------------------
+# Optional custom kata-containers RPM upgrade
+# -------------------------------------------------------------------
+# ARO may need a newer kata-containers RPM than the one shipped by the
+# OSC operator. When enabled, the workload runs
+# helpers/update-kata-rpm.sh from the cloned workshop repository: it
+# installs the RPM on the node labeled workerType=kataWorker, unlocks
+# ostree, reboots the node and verifies the version after the reboot.
+# Disabled by default. Provide either a direct RPM URL or a Google Drive
+# file id (downloaded on the bastion with gdown). The URL wins when both
+# are set. If neither is set, the helper script's built-in default Google
+# Drive id is used.
+ocp4_workload_coco_helm_install_kata_rpm_enabled: false
+ocp4_workload_coco_helm_install_kata_rpm_url: ""
+ocp4_workload_coco_helm_install_kata_rpm_gdrive_id: ""
+# Namespace used by helpers/update-kata-rpm.sh for the oc debug pod. It
+# must be a namespace where the default service account has the
+# privileged SCC; the workshop-users role creates "malicious" for the
+# admin persona (devel/opsec have no access there).
+ocp4_workload_coco_helm_install_kata_rpm_debug_namespace: malicious
+
+# The wetty terminal tabs and their user data variables
+# (opsec_url / devel_url / admin_url / openshift_console_url) are owned by
+# ocp4_workload_coco_workshop_users.
+
+# -------------------------------------------------------------------
+# Reported to the showroom as user data / Antora attributes
+# -------------------------------------------------------------------
+ocp4_workload_coco_helm_install_osc_docs_url: >-
+  https://docs.redhat.com/en/documentation/openshift_sandboxed_containers/1.13/html/deploying_confidential_containers_on_microsoft_azure_red_hat_openshift/index
+ocp4_workload_coco_helm_install_trustee_docs_url: >-
+  https://docs.redhat.com/en/documentation/openshift_sandboxed_containers/1.13/html/deploying_red_hat_build_of_trustee_for_workloads_running_on_microsoft_azure/index

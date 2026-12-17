@@ -109,6 +109,8 @@
       when: install_common
       ansible.builtin.include_role:
         name: "common"
+      vars:
+        update_packages: false # noqa: var-naming[no-role-prefix]
 
     - name: Set Authorized Keys for default logins
       when: set_env_authorized_key
@@ -155,6 +157,34 @@
   hosts: hanas:s4hanas
   become: true
   tasks:
+    ### Statt eines "dumpfen" durchstartens testen wie folgt:
+    # [root@rhel9 ~]# lsof -p $(pgrep -f NetworkManager) | grep deleted
+    # NetworkMa 803 root  txt       REG              253,0  3460312  135527701 /usr/sbin/NetworkManager (deleted)
+    # Wenn deleted auftaucht, dann muss durchgestartet werden
+    # - name: DEBUG - Check if NetworkManager is running
+    #  ansible.builtin.shell: |
+    #    lsof -p $(pgrep -f NetworkManager) | grep deleted
+    #  changed_when: false
+    #  failed_when: false
+
+    - name: DEBUG - Figure out current package/release versions of Network Manager and nmcli # noqa: ignore-errors
+      ansible.builtin.shell: |
+        nmcli --version
+        lsof -p $(pgrep -f NetworkManager) | grep deleted
+        nmcli con show
+        ip r show default
+        dnf list NetworkManager
+        tracer
+        subscription-manager release
+      changed_when: false
+      failed_when: false
+      ignore_errors: true
+    - name: Forced Restart NetworkManager
+      ansible.builtin.service:
+        name: NetworkManager
+        state: restarted
+      changed_when: false
+      failed_when: false
     - name: Set 192.168.47.10 as default gw # noqa: no-changed-when
       ansible.builtin.command: "{{ item }}"
       loop:
